@@ -1,0 +1,10 @@
+{
+  "file_name": "ownage.jar",
+  "download_name": "ownage.jar",
+  "key_b64": "efLGFXDs+IXoW5SddZSH22uOb7+WsjCoGIO1+nGS7Lo=",
+  "nonce_b64": "ZDpoQzFr1cO4Wy3y",
+  "plaintext_sha256": "632db3d5a759514555417654614b1154db42a644e93e5a2b6de93b36b7c1e38f",
+  "ciphertext_sha256": "df09b750ecd3ad712fee8cd77bd88af858798ef332984d9e0666e940e75941ec",
+  "plaintext_size": 3168023,
+  "ciphertext_size": 3168039
+}

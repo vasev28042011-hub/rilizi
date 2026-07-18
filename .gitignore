@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+session.json
+bot_storage/
+ownage.db
+dist/
+build/
+*.spec

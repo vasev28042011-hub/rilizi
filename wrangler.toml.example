@@ -1,0 +1,15 @@
+name = "ownage-cloudflare-bot"
+main = "cloudflare_worker.js"
+compatibility_date = "2026-07-16"
+
+[[kv_namespaces]]
+binding = "OWNAGE_BOT_STATE"
+id = "PUT_KV_NAMESPACE_ID_HERE"
+
+[vars]
+OWNAGE_WORKER_URL = "https://wispy-credit-c40e.vasev28042011.workers.dev"
+OWNAGE_API_BASE_URL = "https://backendownage.onrender.com"
+OWNAGE_ADMIN_IDS = "8319635290"
+OWNAGE_CARD_NUMBER = "0000 0000 0000 0000"
+OWNAGE_CARD_HOLDER = "OWNAGE"
+OWNAGE_PAYMENT_INSTRUCTIONS = "После оплаты отправь сумму и комментарий администратору."

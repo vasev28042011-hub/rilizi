@@ -1,0 +1,10 @@
+meta:
+  environment: python
+  toolchain:
+    name: pip
+    version: "3.12"
+
+run:
+  scriptName: host_app.py
+  persistenceMount: /data
+  containerPort: 8787
