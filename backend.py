@@ -37,6 +37,9 @@ LOCAL_MOD_BLOB_PATH = Path(
 LOCAL_MOD_METADATA_PATH = Path(
     os.getenv("OWNAGE_MOD_METADATA_PATH", str(BASE_DIR / "ownage.mod.json"))
 ).resolve()
+LOCAL_LOADER_BINARY_PATH = Path(
+    os.getenv("OWNAGE_LOADER_BINARY_PATH", str(BASE_DIR / "bot_storage" / "loader.bin"))
+).resolve()
 
 
 def utc_now():
@@ -160,28 +163,47 @@ def looks_like_text_error_payload(data):
 
 
 def fetch_loader_binary(source_url):
+    normalized_source_url = str(source_url or "").strip()
     request = Request(
-        str(source_url).strip(),
+        normalized_source_url,
         headers={"User-Agent": "OwnageBackend/1.0"},
     )
     try:
         upstream = urlopen(request, timeout=90)
     except HTTPError as exc:
-        raise RuntimeError(f"Upstream loader host returned HTTP {exc.code}") from exc
+        raise RuntimeError(
+            f"Loader source URL returned HTTP {exc.code}. Update /setloader with a working direct .exe link."
+        ) from exc
     except URLError as exc:
-        raise RuntimeError(f"Failed to reach loader host: {exc.reason}") from exc
+        raise RuntimeError(
+            f"Failed to reach loader source URL: {exc.reason}. Check the direct .exe link in /setloader."
+        ) from exc
 
     with upstream:
         content_type = upstream.headers.get("Content-Type") or "application/octet-stream"
         payload = upstream.read()
 
     if len(payload) < 1024:
-        raise RuntimeError("Loader download is too small")
+        raise RuntimeError("Loader source returned a file that is too small to be a valid EXE")
     if looks_like_text_error_payload(payload):
-        raise RuntimeError("Loader source returned HTML/JSON instead of EXE bytes")
+        raise RuntimeError("Loader source returned HTML/JSON instead of raw EXE bytes")
     if not payload.startswith(b"MZ"):
-        raise RuntimeError("Loader file is not a valid Windows executable")
+        raise RuntimeError("Loader source is not a valid Windows executable")
     return payload, content_type
+
+
+def load_local_loader_binary():
+    if not LOCAL_LOADER_BINARY_PATH.exists() or not LOCAL_LOADER_BINARY_PATH.is_file():
+        raise RuntimeError("Local loader fallback is not available")
+    try:
+        payload = LOCAL_LOADER_BINARY_PATH.read_bytes()
+    except OSError as exc:
+        raise RuntimeError(f"Failed to read local loader fallback: {exc}") from exc
+    if len(payload) < 1024:
+        raise RuntimeError("Local loader fallback is too small to be a valid EXE")
+    if not payload.startswith(b"MZ"):
+        raise RuntimeError("Local loader fallback is not a valid Windows executable")
+    return payload, "application/octet-stream"
 
 
 def get_local_mod_source():
@@ -1985,12 +2007,13 @@ class OwnageHandler(BaseHTTPRequestHandler):
         if not source_url:
             return json_response(self, 400, {"ok": False, "error": "source_url is required"})
         try:
+            fetch_loader_binary(source_url)
             loader_source = storage.set_loader_source(
                 source_url=source_url,
                 file_name=file_name,
                 updated_by=str(admin_telegram_id or ""),
             )
-        except ValueError as exc:
+        except (ValueError, RuntimeError) as exc:
             return json_response(self, 400, {"ok": False, "error": str(exc)})
         return json_response(self, 200, {"ok": True, "loader_source": loader_source})
 
@@ -2207,7 +2230,7 @@ class OwnageHandler(BaseHTTPRequestHandler):
             "loader",
             client_ip=self._client_ip(),
             device_id=device_id or None,
-            bind_client=bool(device_id),
+            bind_client=True,
         )
         if not token_row:
             return json_response(self, 403, {"ok": False, "error": "Download token is invalid or expired"})
@@ -2219,7 +2242,17 @@ class OwnageHandler(BaseHTTPRequestHandler):
         try:
             payload, content_type = fetch_loader_binary(loader_source["source_url"])
         except RuntimeError as exc:
-            return json_response(self, 502, {"ok": False, "error": str(exc)})
+            try:
+                payload, content_type = load_local_loader_binary()
+            except RuntimeError as fallback_exc:
+                return json_response(
+                    self,
+                    502,
+                    {
+                        "ok": False,
+                        "error": f"{exc}. Local fallback also failed: {fallback_exc}",
+                    },
+                )
 
         self.send_response(200)
         self.send_header("Content-Type", content_type)
