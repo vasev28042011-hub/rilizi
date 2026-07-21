@@ -77,6 +77,25 @@ def is_subscription_active(user):
     return expires_dt > datetime.now(timezone.utc).replace(microsecond=0)
 
 
+def normalize_user_subscription_status(user):
+    if not user:
+        return user
+    if is_subscription_active(user):
+        return user
+    if str(user.get("license_status") or "").strip().lower() != "active":
+        return user
+    with storage._lock, storage._connect() as connection:
+        connection.execute(
+            """
+            UPDATE users
+            SET license_status = 'expired'
+            WHERE telegram_id = ?
+            """,
+            (str(user["telegram_id"]),),
+        )
+    return storage.get_user_by_telegram_id(str(user["telegram_id"]))
+
+
 def normalize_sha256_hex(value, field_name):
     text = str(value or "").strip().lower()
     if len(text) != 64 or any(ch not in "0123456789abcdef" for ch in text):
@@ -1861,6 +1880,7 @@ class OwnageHandler(BaseHTTPRequestHandler):
         if not user:
             storage.upsert_telegram_user(telegram_id, None)
             user = storage.get_user_by_telegram_id(telegram_id)
+        user = normalize_user_subscription_status(user)
         latest_payment = storage.get_latest_payment(telegram_id)
         json_response(
             self,
