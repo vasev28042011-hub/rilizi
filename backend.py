@@ -366,6 +366,8 @@ class Storage:
             }
             if "expires_at" not in columns:
                 connection.execute("ALTER TABLE users ADD COLUMN expires_at TEXT")
+            if "bound_at" not in columns:
+                connection.execute("ALTER TABLE users ADD COLUMN bound_at TEXT")
             if "bound_device_id" not in columns:
                 connection.execute("ALTER TABLE users ADD COLUMN bound_device_id TEXT")
             if "bound_device_name" not in columns:
